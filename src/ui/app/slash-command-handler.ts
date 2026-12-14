@@ -189,6 +189,7 @@ export interface SlashCommandHandlerDeps {
   setSidebarFocused: (value: boolean) => void;
   setSidebarFocusedIndex: (value: number) => void;
   acpClient: () => AcpClient | null;
+  hasConfiguredAgent: () => boolean;
   activeAgentName: () => string;
   pluginRunner: () => PluginRunner | null;
   reloadPlugins: () => ((reason: "reload" | "error") => Promise<void>) | null;
@@ -223,6 +224,7 @@ export function createSlashCommandHandler(deps: SlashCommandHandlerDeps): (comma
     setSidebarFocused,
     setSidebarFocusedIndex,
     acpClient,
+    hasConfiguredAgent,
     activeAgentName,
     pluginRunner,
     reloadPlugins,
@@ -479,7 +481,7 @@ export function createSlashCommandHandler(deps: SlashCommandHandlerDeps): (comma
       case "/new":
       case "/thread":
       case "/worktree": {
-        if (_acpClient) {
+        if (hasConfiguredAgent()) {
           try {
             await createThread(app, false, { title: parts.slice(1).join(" ") || undefined });
           } catch (e) {
@@ -494,7 +496,7 @@ export function createSlashCommandHandler(deps: SlashCommandHandlerDeps): (comma
           app.addBlock({
             type: "info",
             id: nextBlockId(),
-            content: "Local session creation has been removed. Launch with --agent <name>.",
+            content: "No ACP agent configured. Use --agent or set [agents].default in ~/.config/relay/config.toml.",
             variant: "warning",
           });
         }
