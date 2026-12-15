@@ -102,6 +102,8 @@ function createApp(
 function createDeps(
   calls: HandlerCalls,
   options: {
+    acpClient?: AcpClient | null;
+    hasConfiguredAgent?: boolean;
     supportsSessionLoad?: boolean;
     supportsSessionList?: boolean;
     supportsSessionResume?: boolean;
@@ -111,7 +113,7 @@ function createDeps(
     runTerminalAuth?: boolean;
   } = {},
 ): HandlerDeps {
-  const acpClient = {
+  const defaultAcpClient = {
     sessionId: null,
     supportsSessionLoad: () => options.supportsSessionLoad ?? true,
     supportsSessionList: () => options.supportsSessionList ?? true,
@@ -135,6 +137,8 @@ function createDeps(
       calls.loggedOut += 1;
     },
   } as unknown as AcpClient;
+  const acpClient = options.acpClient === undefined ? defaultAcpClient : options.acpClient;
+  const hasConfiguredAgent = options.hasConfiguredAgent ?? acpClient !== null;
   return {
     submitPromptToAgent: async (text) => {
       calls.submittedPrompts.push(text);
@@ -179,6 +183,7 @@ function createDeps(
     setSidebarFocused: () => undefined,
     setSidebarFocusedIndex: () => undefined,
     acpClient: () => acpClient,
+    hasConfiguredAgent: () => hasConfiguredAgent,
     activeAgentName: () => "faux",
     pluginRunner: () => options.pluginRunner ?? null,
     reloadPlugins: () => null,
@@ -572,6 +577,37 @@ describe("createSlashCommandHandler", () => {
       await createSlashCommandHandler(createDeps(calls))(command, createApp());
       expect(calls.createdThreadTitles).toEqual([title]);
     }
+  });
+
+  test("creates a new thread when no active ACP client is attached but an agent is configured", async () => {
+    for (const [command, title] of [
+      ["/new", undefined],
+      ["/new Fresh thread", "Fresh thread"],
+      ["/thread", undefined],
+      ["/worktree", undefined],
+    ] as const) {
+      const calls = createCalls();
+      const handler = createSlashCommandHandler(createDeps(calls, { acpClient: null, hasConfiguredAgent: true }));
+
+      await handler(command, createApp({ blocks: calls.blocks }));
+
+      expect(calls.createdThreads).toEqual([false]);
+      expect(calls.createdThreadTitles).toEqual([title]);
+      expect(calls.blocks).toEqual([]);
+      expect(calls.submittedPrompts).toEqual([]);
+    }
+  });
+
+  test("warns when starting a new thread with no ACP agent configured", async () => {
+    const calls = createCalls();
+    const handler = createSlashCommandHandler(createDeps(calls, { acpClient: null, hasConfiguredAgent: false }));
+
+    await handler("/new", createApp({ blocks: calls.blocks }));
+
+    expect(calls.createdThreads).toEqual([]);
+    expect(calls.blocks).toEqual([
+      "No ACP agent configured. Use --agent or set [agents].default in ~/.config/relay/config.toml.",
+    ]);
   });
 
   test("dispatches native fork locally after ensuring a session", async () => {

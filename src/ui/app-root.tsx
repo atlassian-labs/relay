@@ -1426,6 +1426,7 @@ const handleSlashCommand = createSlashCommandHandler({
   setSidebarFocused,
   setSidebarFocusedIndex,
   acpClient: () => store.acpClient,
+  hasConfiguredAgent: () => store.activeAcpLaunchOptions !== null,
   activeAgentName: () => store.activeAgentName,
   pluginRunner: () => store.pluginRunner,
   reloadPlugins: () => _reloadPlugins,
